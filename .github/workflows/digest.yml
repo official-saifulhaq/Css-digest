@@ -1,0 +1,33 @@
+name: Make CSS Digest
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
+permissions:
+  contents: write
+concurrency: digest
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Karachi
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -q CSS_Digest.zip -d /tmp/x
+          APP=/tmp/x/CSS_Digest
+          pip install -q -r $APP/requirements.txt
+          cp articles.json state.json $APP/ 2>/dev/null || true
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            (cd $APP && python -c "import digest as d; d.fetch(); assert d.build(), 'No PDF made'")
+          else
+            (cd $APP && python -c "import digest as d; d.auto()")
+          fi
+          cp $APP/articles.json $APP/state.json . 2>/dev/null || true
+          mkdir -p PDFs
+          cp $APP/PDFs/*.pdf PDFs/ 2>/dev/null || true
+          git config user.name digest-bot
+          git config user.email digest-bot@users.noreply.github.com
+          git add -A PDFs
+          git add articles.json state.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -qm "Update digest" && git push -q)
