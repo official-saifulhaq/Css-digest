@@ -1,0 +1,4 @@
+reportlab
+requests
+feedparser
+beautifulsoup4
